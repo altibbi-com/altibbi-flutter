@@ -1,5 +1,6 @@
-import 'package:altibbi/model/user.dart';
+import 'package:altibbi/model/user.dart' as model;
 import 'package:altibbi/service/api_service.dart';
+import 'package:altibbi/altibbi_chat.dart';
 import 'package:flutter/material.dart';
 
 class PhrPage extends StatefulWidget {
@@ -91,16 +92,18 @@ class _PhrPageState extends State<PhrPage> {
   }
 
   void createUser (Map user) async {
-    var createUser = await apiService.createUser(User(name: user['name'] , nationalityNumber: user['nationality_number'] ));
+    var createUser = await apiService.createUser(model.User(name: user['name'] , nationalityNumber: user['nationality_number'] ));
     print ('user created with the id ${createUser.nationalityNumber}');
   }
 
   @override
   Widget build(BuildContext context) {
+    final altibbiTheme = AltibbiChat.theme;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F3F4),
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0099D1),
+        backgroundColor: altibbiTheme.primaryColor,
         title: const Text('Phr Page'),
       ),
       body: SafeArea(

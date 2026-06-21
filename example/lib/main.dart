@@ -1,5 +1,6 @@
 
 import 'package:altibbi/altibbi_service.dart';
+import 'package:altibbi/altibbi_chat.dart';
 import 'package:altibbi_example/phr.dart';
 import 'package:flutter/material.dart';
 
@@ -61,9 +62,10 @@ class _MainWidgetState extends State<MainWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final altibbiTheme = AltibbiChat.theme;
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0099D1),
+        backgroundColor: altibbiTheme.primaryColor,
         title: const Text('Altibbi SDK'),
       ),
       backgroundColor: const Color(0xFFF3F3F4),
@@ -76,7 +78,7 @@ class _MainWidgetState extends State<MainWidget> {
               child: Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0099D1),
+                  color: altibbiTheme.primaryColor,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: TextButton(
@@ -93,7 +95,7 @@ class _MainWidgetState extends State<MainWidget> {
               child: Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0099D1),
+                  color: altibbiTheme.primaryColor,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: TextButton(
@@ -110,7 +112,7 @@ class _MainWidgetState extends State<MainWidget> {
               child: Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0099D1),
+                  color: altibbiTheme.primaryColor,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: TextButton(

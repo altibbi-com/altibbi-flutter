@@ -6,7 +6,8 @@ import 'package:altibbi/altibbi_chat.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
-
+import "package:intl/intl.dart";
+import "package:altibbi/altibbi_theme.dart";
 
 class MyChannelHandler extends GroupChannelHandler {
   final Function(BaseMessage) onChannelMessageReceived;
@@ -158,10 +159,94 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    var altibbiTheme = AltibbiChat.theme;
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Chat Screen'),
+      backgroundColor: Colors.white,
+      appBar:
+      AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        automaticallyImplyLeading: false,
+        titleSpacing: 16,
+        title: Row(
+          children: [
+            CircleAvatar(
+              radius: 20,
+              backgroundColor: Colors.grey[200],
+              backgroundImage: consultation?.doctorAvatar != null
+                  ? NetworkImage(consultation!.doctorAvatar!)
+                  : const NetworkImage('https://via.placeholder.com/150'),
+            ),
+
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'CONSULTATION WITH',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey,
+                    ),
+                  ),
+                  Text(
+                    consultation?.doctorName ?? 'البروفيسور',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert, color: Colors.grey),
+            onSelected: (value) async {
+              if (value == 'cancel') {
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Cancel Consultation'),
+                    content: const Text('Are you sure you want to cancel this consultation?'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('No'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Yes', style: TextStyle(color: Colors.red)),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirm == true && consultation != null) {
+                  await ApiService().cancelConsultation(consultation.id);
+                  if (mounted) {
+                    Navigator.of(context).popUntil((route) => route.isFirst);
+                  }
+                }
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(value: 'cancel', child: Text('Cancel Consultation', style: TextStyle(color: Colors.red))),
+            ],
+          ),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 0.5, color: Colors.grey[300]),
+        ),
       ),
+
       body: Column(
         children: [
           Expanded(
@@ -176,27 +261,62 @@ class _ChatScreenState extends State<ChatScreen> {
                     final isSentMessage = consultation.chatConfig!.chatUserId! == message.sender!.userId;
                     if (message.message.isNotEmpty) {
                       return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 20),
+                        padding: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 18),
                         child: Row(
                           mainAxisAlignment: isSentMessage ? MainAxisAlignment.end : MainAxisAlignment.start,
                           children: [
                             Flexible(
                               child: Container(
-                                padding: const EdgeInsets.all(18.0),
-                                decoration: BoxDecoration(
-                                  color: isSentMessage ? Colors.blueGrey[200] : Colors.green[200],
-                                  borderRadius: BorderRadius.circular(12.0),
+                                constraints: BoxConstraints(
+                                  maxWidth: MediaQuery.of(context).size.width * 0.70,
                                 ),
-                                child: Text(
-                                  message.message,
-                                  style: const TextStyle(
-                                    fontSize: 16.0,
-                                    color: Colors.black,
+                                padding: const EdgeInsets.all(10.0),
+                                decoration: BoxDecoration(
+
+                                  color: isSentMessage
+                                      ? altibbiTheme.primaryColor
+                                      : altibbiTheme.backgroundColor,
+                                  borderRadius: BorderRadius.circular(12.0),
+                                  border: Border.all(
+                                    color: isSentMessage ? Colors.transparent : Colors.black12,
+                                    width: isSentMessage ? 0 : 1.0,
                                   ),
                                 ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      message.message,
+                                      style: TextStyle(
+                                        fontSize: 15.0,
+                                        color: isSentMessage ? Colors.white : Colors.black87,
+                                        fontWeight: FontWeight.normal,
+
+
+
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4.0),
+                                    Text(
+                                      DateFormat('h:mm a').format(
+                                          DateTime.fromMillisecondsSinceEpoch(
+                                              message.createdAt)),
+                                      style: TextStyle(
+                                        fontSize: 12.0,
+                                        color: isSentMessage
+                                            ? altibbiTheme
+                                                .sentMessageTextStyle.color
+                                                ?.withOpacity(0.7)
+                                            : altibbiTheme
+                                                .receivedMessageTextStyle.color
+                                                ?.withOpacity(0.5),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ),                          ],
                         ),
                       );
                     } else {
@@ -208,40 +328,67 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 30),
+            padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 33.0),
+            color: Colors.white,
             child: Row(
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _textEditingController,
-                    decoration: const InputDecoration(
-                      hintText: 'Enter a message',
-                    ),
-                    // handle text change to send user typing status
-                    onChanged: (String text) async {
-                      try{
-                        GroupChannel groupChannels = await AltibbiChat().getGroupChannel(consultation);
-                        groupChannels.startTyping();
-                      }catch(e){
-                      }
-                    },
-                  ),
-                ),
-                ElevatedButton(
-                  onPressed: () async {
-                    _sendMessage(_textEditingController.text);
-                    _textEditingController.clear();
-                  },
-                  child: const Text('Send'),
-                ),
                 IconButton(
                   icon: const Icon(Icons.camera_alt),
                   onPressed: _selectImage,
                 ),
+                // const SizedBox(width: 8.0),
+
+                Expanded(
+                  child: TextField(
+                    controller: _textEditingController,
+                    style: altibbiTheme.inputTextStyle,
+                    decoration: InputDecoration(
+                      hintText: 'Type a message...',
+                      hintStyle: const TextStyle(color: Colors.grey),
+                      filled: true,
+                      fillColor: altibbiTheme.inputFillColor,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(30.0),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                    onChanged: (String text) async {
+                      try {
+                        GroupChannel groupChannels = await AltibbiChat().getGroupChannel(consultation);
+                        groupChannels.startTyping();
+                      } catch (e) {
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8.0),
+
+                Container(
+                  decoration: BoxDecoration(
+                    color: altibbiTheme.primaryColor,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: TextButton(
+                    onPressed: () async {
+                      if (_textEditingController.text.trim().isNotEmpty) {
+                        _sendMessage(_textEditingController.text);
+                        _textEditingController.clear();
+                      }
+                    },
+                    child: Text(
+                      'Send',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.normal,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
-          ),
-        ],
+          )        ],
       ),
     );
   }

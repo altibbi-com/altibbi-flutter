@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:altibbi/altibbi_chat.dart';
 import 'package:altibbi/service/api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -134,10 +135,13 @@ class _AsksinaState extends State<Asksina> {
 
   @override
   Widget build(BuildContext context) {
+    final altibbiTheme = AltibbiChat.theme;
+    final primaryColor = altibbiTheme.primaryColor;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F3F4),
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0099D1),
+        backgroundColor: primaryColor,
         title: const Text('Sina Page'),
       ),
       body: SafeArea(
@@ -149,6 +153,7 @@ class _AsksinaState extends State<Asksina> {
               _buildButton(
                 text: "Create new chat session",
                 onPressed: _createNewChatSession,
+                primaryColor: primaryColor,
               ),
               const SizedBox(height: 20),
               TextField(
@@ -157,40 +162,35 @@ class _AsksinaState extends State<Asksina> {
                 decoration: InputDecoration(
                   errorText: _errorEmptyBody,
                   hintText: "Enter Your question",
-                  contentPadding: const EdgeInsets.all(20.0),
-                  border: const OutlineInputBorder(),
+                  contentPadding: const EdgeInsets.all(16.0),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: primaryColor, width: 2),
+                  ),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               Row(
                 children: [
-                  const SizedBox(width: 10),
                   IconButton(
-                    icon: const Icon(Icons.camera_alt),
+                    icon: Icon(Icons.camera_alt, color: primaryColor),
                     onPressed: _selectImage,
                     tooltip: 'Pick Image',
                   ),
-                  const SizedBox(width: 10),
                   IconButton(
-                    icon: const Icon(Icons.insert_drive_file),
+                    icon: Icon(Icons.insert_drive_file, color: primaryColor),
                     onPressed: _selectDocument,
                     tooltip: 'Pick Document',
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Flexible(
-                    child: Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0099D1),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: TextButton(
-                        onPressed: _sendSinaMessage,
-                        child: const Text(
-                          "Send new chat message",
-                          style: TextStyle(color: Colors.white, fontSize: 20),
-                        ),
-                      ),
+                    child: _buildButton(
+                      text: "Send message",
+                      onPressed: _sendSinaMessage,
+                      primaryColor: primaryColor,
                     ),
                   ),
                 ],
@@ -199,6 +199,7 @@ class _AsksinaState extends State<Asksina> {
               _buildButton(
                 text: "Get Chat messages list",
                 onPressed: _getChatMessagesList,
+                primaryColor: primaryColor,
               ),
             ],
           ),
@@ -210,19 +211,21 @@ class _AsksinaState extends State<Asksina> {
   Widget _buildButton({
     required String text,
     required VoidCallback onPressed,
+    required Color primaryColor,
   }) {
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      decoration: BoxDecoration(
-        color: const Color(0xFF0099D1),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: TextButton(
+      child: ElevatedButton(
         onPressed: onPressed,
-        child: Text(
-          text,
-          style: const TextStyle(color: Colors.white, fontSize: 20),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: primaryColor,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
+        child: Text(text, style: const TextStyle(fontSize: 16)),
       ),
     );
   }

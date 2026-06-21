@@ -1,5 +1,5 @@
+import 'dart:async';
 import 'dart:convert';
-
 import 'package:altibbi/pusher.dart';
 import 'package:altibbi/service/api_service.dart';
 import 'package:altibbi_example/video.dart';
@@ -21,12 +21,85 @@ class WaitingRoom extends StatefulWidget {
 
 class _WaitingRoomState extends State<WaitingRoom> {
   ApiService apiService = ApiService();
+  Timer? _statusTimer;
+  bool _navigating = false;
+  bool _chatReady = false;
 
   @override
   void initState() {
-    // TODO: implement initState
     super.initState();
     initPusher();
+    _startStatusPolling();
+  }
+
+  @override
+  void dispose() {
+    _statusTimer?.cancel();
+    super.dispose();
+  }
+
+  void _startStatusPolling() {
+    _statusTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      _checkConsultationStatus();
+    });
+  }
+
+  void _checkConsultationStatus() async {
+    if (_navigating) return;
+    try {
+      final consultation = await apiService.getConsultationInfo(widget.id);
+      final status = consultation.status;
+      final isWaiting = status == 'new' || status == 'open' || status == 'checking_medical_profile';
+      if (!isWaiting && status != 'closed') {
+        await _navigateByMedium(consultation);
+      } else if (_chatReady && !isWaiting && status != 'closed') {
+        await _navigateByMedium(consultation);
+      }
+    } catch (e) {
+      print('Status poll error: $e');
+    }
+  }
+
+  Future<void> _navigateByMedium(consultation) async {
+    if (_navigating || !mounted) return;
+    _navigating = true;
+    _statusTimer?.cancel();
+
+    final medium = consultation.medium;
+    if (medium == 'chat') {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const ChatScreen()),
+      );
+    } else if (medium == 'video' && consultation.videoConfig != null) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => VideoPage(
+            consultationID: widget.id,
+            voip: false,
+            apikey: consultation.videoConfig!.apiKey!,
+            token: consultation.videoConfig!.token!,
+            callID: consultation.videoConfig!.callId!,
+          ),
+        ),
+      );
+    } else if (medium == 'voip' && consultation.voipConfig != null) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => VideoPage(
+            consultationID: widget.id,
+            voip: true,
+            apikey: consultation.voipConfig!.apiKey!,
+            token: consultation.voipConfig!.token!,
+            callID: consultation.voipConfig!.callId!,
+          ),
+        ),
+      );
+    } else {
+      _navigating = false;
+    }
   }
 
   void initPusher () {
@@ -42,8 +115,11 @@ class _WaitingRoomState extends State<WaitingRoom> {
       print("event Name = " + event.eventName);
       print(event);
     }else if (event != null && event.eventName == "video-conference-ready"){
+      if (_navigating || !mounted) return;
+      _navigating = true;
+      _statusTimer?.cancel();
       VideoData data = VideoData.fromJson(jsonDecode(event.data));
-      Navigator.push(
+      Navigator.pushReplacement(
         context,
           MaterialPageRoute(builder: (context) =>
               VideoPage(
@@ -55,9 +131,12 @@ class _WaitingRoomState extends State<WaitingRoom> {
               )),
       );
     }else if (event != null && event.eventName == "voip-conference-ready"){
+      if (_navigating || !mounted) return;
+      _navigating = true;
+      _statusTimer?.cancel();
       VideoData data = VideoData.fromJson(jsonDecode(event.data));
       print("event.data");
-      Navigator.push(
+      Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) =>
             VideoPage(
@@ -69,63 +148,106 @@ class _WaitingRoomState extends State<WaitingRoom> {
             )),
       );
     }else if (event != null && event.eventName == "chat-conference-ready"){
-      VideoData data = VideoData.fromJson(jsonDecode(event.data));
       print("event.data");
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) =>
-            const ChatScreen(
-              // apikey: data.apiKey!,
-              // token: data.token!,
-              // callID: data.callId!,
-            )),
-      );
+      try {
+        final consultation = await apiService.getConsultationInfo(widget.id);
+        final status = consultation.status;
+        final isWaiting = status == 'new' || status == 'open' || status == 'checking_medical_profile';
+        if (isWaiting) {
+          _chatReady = true;
+        } else {
+          await _navigateByMedium(consultation);
+        }
+      } catch (e) {
+        _chatReady = true;
+      }
     }
   }
 
   void cancelConsultation () async {
-    final cancelValue = await apiService.cancelConsultation(widget.id);
-    if(cancelValue == true)
+    try {
+      final consultation = await apiService.getConsultationInfo(widget.id);
+      final status = consultation.status;
+      if (status == 'closed' || status == 'finished' || status == 'in_progress') {
+        Navigator.pop(context);
+        return;
+      }
+      final cancelValue = await apiService.cancelConsultation(widget.id);
+      if (cancelValue == true) Navigator.pop(context);
+    } catch (e) {
       Navigator.pop(context);
+    }
   }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.white,
       body: SafeArea(
-        child: Container(
-          color: Colors.white,
-          child:  Padding(
-            padding: const EdgeInsets.all(20.0),
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(), // Loader
-                  SizedBox(height: 20),
-                  Expanded(
-                    child: Text(
-                      "waiting for the doctor to accept ",
-                      style: TextStyle(fontSize: 16),
-                    ),
-                  ),
-                  Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0099D1),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: TextButton(
-                      onPressed: cancelConsultation,
-                      child: const Text(
-                        "cancel Consultation",
-                        style: TextStyle(color: Colors.white, fontSize: 20),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
+          child: Column(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const SizedBox(
+                      height: 60,
+                      width: 60,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 3,
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.blueAccent),
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 40),
+
+                    const Text(
+                      "Waiting for Doctor",
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF2D2D2D),
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+
+                    const Text(
+                      "Please stay on this screen. A doctor\nwill join the consultation shortly.",
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: Colors.grey,
+                        height: 1.5,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
               ),
-            ),
+
+              SizedBox(
+                width: double.infinity,
+                height: 55,
+                child: ElevatedButton(
+                  onPressed: cancelConsultation,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFE94444),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    "Cancel Consultation",
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

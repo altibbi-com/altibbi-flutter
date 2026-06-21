@@ -1,3 +1,4 @@
+import 'package:altibbi/altibbi_theme.dart';
 import 'package:sendbird_chat_sdk/sendbird_chat_sdk.dart';
 
 import 'model/consultation.dart';
@@ -102,6 +103,10 @@ export 'package:sendbird_chat_sdk/src/public/main/query/user/operator_list_query
 export 'package:sendbird_chat_sdk/src/public/main/query/user/participant_list_query.dart';
 
 class AltibbiChat {
+  static AltibbiThemeData theme = const AltibbiThemeData();
+  void setTheme(AltibbiThemeData newTheme) {
+    theme = newTheme;
+  }
 
   /// Initializes the SendBird Chat Sdk with the specified `appID` and `option`.
   ///
