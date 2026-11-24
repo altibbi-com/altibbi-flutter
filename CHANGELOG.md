@@ -79,3 +79,8 @@
 
 ## 0.3.1
 Addition of user's fields
+
+## 0.3.2
+* Users: `consultation_allowed` is returned by default on user endpoints (`User.consultationAllowed`)
+* Optional `expand` parameter on user and consultation APIs
+* Optional `filter` map on `getUsers`, `getConsultationList` and `getLastConsultation`

@@ -60,6 +60,33 @@ class HttpResponseException extends http.Response implements Exception {
 }
 
 class ApiService {
+  static const String _consultationExpand =
+      "pusherAppKey,parentConsultation,consultations,user,media,pusherChannel,"
+      "chatConfig,chatHistory,voipConfig,videoConfig,recommendation";
+  static const String _userExpand = "consultation_allowed";
+
+  String _expand(String defaults, String? extra) =>
+      extra == null || extra.trim().isEmpty ? defaults : '$defaults,$extra';
+
+  Map<String, dynamic> _filterParams(Map<String, dynamic>? filter) {
+    final params = <String, dynamic>{};
+    void add(String key, dynamic value) {
+      if (value is Map) {
+        value.forEach((k, v) => add('$key[$k]', v));
+      } else if (value is Iterable) {
+        var index = 0;
+        for (final item in value) {
+          add('$key[${index++}]', item);
+        }
+      } else if (value != null) {
+        params[key] = value;
+      }
+    }
+
+    filter?.forEach((k, v) => add('filter[$k]', v));
+    return params;
+  }
+
   void _log(String message) {
     if (AltibbiService.enableLogging) {
       debugPrint(message);
@@ -195,7 +222,7 @@ class ApiService {
           .replace(queryParameters: queryParameters);
     } else {
       url = Uri.parse(baseURL!.contains("rest-api") ? baseURL : (isSinaAPI == true ? '$baseURL/$endpoint' : '$baseURL/v1/$endpoint'));
-      if (method == 'post' && requestBody.containsKey('expand')) {
+      if ((method == 'post' || method == 'put') && requestBody.containsKey('expand')) {
         final expand = requestBody['expand'];
         url = url.replace(queryParameters: {'expand': expand});
       }
@@ -258,8 +285,11 @@ class ApiService {
 
   /// Retrieves a user with the given [userID] from the API.
   /// Returns the user object if the API call is successful.
-  Future<User> getUser(int userID) async {
-    final response = await callApi(endpoint: 'users/$userID', method: 'get');
+  Future<User> getUser(int userID, {String? expand}) async {
+    final response = await callApi(
+        endpoint: 'users/$userID',
+        method: 'get',
+        body: {"expand": _expand(_userExpand, expand)});
     if (response.statusCode == 200) {
       final responseData = json.decode(response.body);
       final user = User.fromJson(responseData);
@@ -275,9 +305,20 @@ class ApiService {
   /// [perPage] - The number of consultations to retrieve per page Defaults to 20.
   ///
   /// Returns a list of user objects if the API call is successful.
-  Future<List<User>> getUsers({int page = 1, int perPage = 20}) async {
+  Future<List<User>> getUsers(
+      {int page = 1,
+      int perPage = 20,
+      String? expand,
+      Map<String, dynamic>? filter}) async {
     final response = await callApi(
-        perPage: perPage, page: page, endpoint: 'users', method: 'get');
+        perPage: perPage,
+        page: page,
+        endpoint: 'users',
+        method: 'get',
+        body: {
+          ..._filterParams(filter),
+          "expand": _expand(_userExpand, expand)
+        });
 
     if (response.statusCode == 200) {
       final List<dynamic> responseData = json.decode(response.body);
@@ -291,9 +332,11 @@ class ApiService {
 
   /// Creates a new user using the provided [user] object.
   /// Returns the created user object if the API call is successful.
-  Future<User> createUser(User user) async {
-    final response =
-        await callApi(endpoint: 'users', method: 'post', body: user.toJson());
+  Future<User> createUser(User user, {String? expand}) async {
+    final response = await callApi(
+        endpoint: 'users',
+        method: 'post',
+        body: {...user.toJson(), "expand": _expand(_userExpand, expand)});
 
     if (response.statusCode == 201) {
       final responseData = json.decode(response.body);
@@ -306,9 +349,11 @@ class ApiService {
 
   /// Updates the user with the given [userID] using the provided [userData].
   /// Returns the updated user object if the API call is successful.
-  Future<User> updateUser(User userData, int userID) async {
+  Future<User> updateUser(User userData, int userID, {String? expand}) async {
     final response = await callApi(
-        endpoint: 'users/$userID', method: 'put', body: userData.toJson());
+        endpoint: 'users/$userID',
+        method: 'put',
+        body: {...userData.toJson(), "expand": _expand(_userExpand, expand)});
 
     if (response.statusCode == 200) {
       final responseData = json.decode(response.body);
@@ -338,11 +383,15 @@ class ApiService {
   ///
   /// Returns a list of consultation objects if the API call is successful.
   Future<List<Consultation>> getConsultationList(
-      {int page = 1, int perPage = 20, int? userId, String? sort}) async {
+      {int page = 1,
+      int perPage = 20,
+      int? userId,
+      String? sort,
+      String? expand,
+      Map<String, dynamic>? filter}) async {
     Map<String, dynamic> body = {
-      "expand":
-          "pusherAppKey,parentConsultation,consultations,user,media,pusherChannel,"
-              "chatConfig,chatHistory,voipConfig,videoConfig,recommendation"
+      ..._filterParams(filter),
+      "expand": _expand(_consultationExpand, expand)
     };
     if (userId != null) {
       body["filter[user_id]"] = userId;
@@ -377,7 +426,8 @@ class ApiService {
       String? followUpId,
       String? scheduledTo,
       String? forceWhiteLabelingPartnerName,
-      int? consultationCategoryId}) async {
+      int? consultationCategoryId,
+      String? expand}) async {
     if (!Medium.values.contains(medium)) {
       throw Exception('Invalid medium value');
     }
@@ -386,9 +436,7 @@ class ApiService {
       "medium": medium.toString().split('.').last,
       "user_id": userID,
       "media_ids": mediaIDs,
-      "expand":
-          "pusherAppKey,parentConsultation,consultations,user,media,pusherChannel,"
-              "chatConfig,chatHistory,voipConfig,videoConfig,recommendation"
+      "expand": _expand(_consultationExpand, expand)
     };
     if (followUpId != null) {
       body['parent_consultation_id'] = followUpId;
@@ -416,14 +464,13 @@ class ApiService {
 
   /// Retrieves the consultation information for the given [consultationID] from the API.
   /// Returns the consultation object if the API call is successful.
-  Future<Consultation> getConsultationInfo(int consultationID) async {
+  Future<Consultation> getConsultationInfo(int consultationID,
+      {String? expand}) async {
     final response = await callApi(
         endpoint: 'consultations/$consultationID',
         method: 'get',
         body: {
-          "expand":
-              "pusherAppKey,parentConsultation,consultations,user,media,pusherChannel,"
-                  "chatConfig,chatHistory,voipConfig,videoConfig,recommendation"
+          "expand": _expand(_consultationExpand, expand)
         });
     if (response.statusCode == 200) {
       final responseData = json.decode(response.body);
@@ -452,14 +499,14 @@ class ApiService {
 
   /// Retrieves the last consultation from the API.
   /// Returns the last consultation object if the API call is successful.
-  Future<Consultation> getLastConsultation() async {
+  Future<Consultation> getLastConsultation(
+      {String? expand, Map<String, dynamic>? filter}) async {
     final response =
         await callApi(endpoint: 'consultations', method: 'get', body: {
+      ..._filterParams(filter),
       "per-page": 1,
       "sort": "-id",
-      "expand":
-          "pusherAppKey,parentConsultation,consultations,user,media,pusherChannel,"
-              "chatConfig,chatHistory,voipConfig,videoConfig,recommendation"
+      "expand": _expand(_consultationExpand, expand)
     });
     if (response.statusCode == 200) {
       final responseData = json.decode(response.body);

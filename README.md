@@ -50,6 +50,12 @@ you can pass page && perPage defaults 1 && 20
 var users = await apiService.getUsers(perPage: 20, page: 1);
 ```
 
+Each user in the list includes `consultationAllowed` (the user might be a sub account).
+
+```dart
+var allowed = users.first.consultationAllowed;
+```
+
 #### Update User Info :
 
 ```dart
@@ -95,6 +101,26 @@ var consultation = await apiService.getConsultationInfo(consultation_id);
 
 ```dart
 var consultation = await apiService.getLastConsultation();
+```
+
+#### Expand :
+
+User and consultation APIs accept an optional `expand` that is added to the default expand fields.
+
+```dart
+var users = await apiService.getUsers(expand: "field_name");
+var consultation = await apiService.getConsultationInfo(consultation_id, expand: "field_name");
+```
+
+#### Filter :
+
+`getUsers`, `getConsultationList` and `getLastConsultation` accept an optional `filter` map, sent as `filter[...]` query parameters.
+
+```dart
+var consultations = await apiService.getConsultationList(filter: {
+  "medium": "video",
+  "status": {"in": ["new", "in_progress"]},
+});
 ```
 
 #### Delete Consultation :

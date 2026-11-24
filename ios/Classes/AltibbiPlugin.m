@@ -37,7 +37,15 @@ OpentokVideoFactory *factory;
   OTError *otError = nil;
   [self notifyStateChange:FLTConnectionStateWait errorDescription:nil];
 
-  _session = [[OTSession alloc] initWithApiKey:config.apiKey sessionId:config.sessionId delegate:self];
+  if (_session != nil) {
+    OTSession *staleSession = _session;
+    [self cleanupSubscriber];
+    [self cleanupPublisher];
+    _session = nil;
+    [staleSession disconnect:nil];
+  }
+
+  _session =[[OTSession alloc] initWithApiKey:config.apiKey sessionId:config.sessionId delegate:self];
   [_session connectWithToken:config.token error:&otError];
 
   if (otError) {
@@ -85,13 +93,14 @@ OpentokVideoFactory *factory;
 
 // MARK: OpenTok session callbacks
 - (void)session:(nonnull OTSession *)session didFailWithError:(nonnull OTError *)error {
+  if (session != _session) return;
   [self notifyStateChange:FLTConnectionStateError errorDescription:error.localizedDescription];
 }
 
 - (void)session:(nonnull OTSession *)session streamCreated:(nonnull OTStream *)stream {
+  if (session != _session) return;
   if (_subscriber != nil) return;
-  // If the incoming stream is the same as publisher then ignore.
-  if (stream.streamId == _publisher.stream.streamId) return;
+  if ([stream.streamId isEqualToString:_publisher.stream.streamId]) return;
 
   OTError *otError = nil;
   _subscriber = [[OTSubscriber alloc] initWithStream:stream delegate:self];
@@ -103,6 +112,7 @@ OpentokVideoFactory *factory;
 }
 
 - (void)session:(nonnull OTSession *)session streamDestroyed:(nonnull OTStream *)stream {
+  if (session != _session) return;
   [self notifyStateChange:FLTConnectionStateLoggedOut errorDescription:nil];
 
   if ([_subscriber.stream.streamId isEqualToString:stream.streamId]) {
@@ -117,6 +127,7 @@ OpentokVideoFactory *factory;
 }
 
 - (void)sessionDidConnect:(nonnull OTSession *)session {
+  if (session != _session) return;
   OTError *otError = nil;
   [self notifyStateChange:FLTConnectionStateLoggedIn errorDescription:nil];
 
@@ -142,6 +153,10 @@ OpentokVideoFactory *factory;
 }
 
 - (void)sessionDidDisconnect:(nonnull OTSession *)session {
+  if (session != _session) return;
+  [self cleanupSubscriber];
+  [self cleanupPublisher];
+  _session = nil;
   [self notifyStateChange:FLTConnectionStateLoggedOut errorDescription:nil];
 }
 

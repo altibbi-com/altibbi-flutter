@@ -19,6 +19,7 @@ class User {
   String? payerName;
   String? createdAt;
   String? updatedAt;
+  bool? consultationAllowed;
 
 
   User({
@@ -41,7 +42,8 @@ class User {
     this.tpaCode,
     this.payerName,
     this.createdAt,
-    this.updatedAt
+    this.updatedAt,
+    this.consultationAllowed
   });
 
   User.fromJson(Map<String, dynamic> json) {
@@ -65,6 +67,7 @@ class User {
     payerName = json['payer_name'] as String?;
     createdAt = json['created_at'] as String?;
     updatedAt = json['updated_at'] as String?;
+    consultationAllowed = json['consultation_allowed'] as bool?;
   }
 
   Map<String, dynamic> toJson() {

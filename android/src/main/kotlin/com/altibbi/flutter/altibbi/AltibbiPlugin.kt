@@ -47,7 +47,15 @@ class AltibbiPlugin: FlutterPlugin, OpenTok.OpenTokHostApi {
   override fun initSession(config: OpenTok.OpenTokConfig) {
     notifyFlutter(OpenTok.ConnectionState.WAIT)
 
-    session = Session.Builder(context, config.apiKey, config.sessionId).build()
+    val staleSession = session
+    if (staleSession != null) {
+      cleanUpSubscriber()
+      cleanUpPublisher()
+      session = null
+      staleSession.disconnect()
+    }
+
+    session =Session.Builder(context, config.apiKey, config.sessionId).build()
     session?.setSessionListener(sessionListener)
     session?.connect(config.token)
   }
@@ -94,7 +102,8 @@ class AltibbiPlugin: FlutterPlugin, OpenTok.OpenTokHostApi {
   // region Opentok callbacks
   private val sessionListener: Session.SessionListener = object : Session.SessionListener {
     override fun onConnected(session: Session) {
-      publisher = Publisher.Builder(context).build().apply {
+      if (session !== this@AltibbiPlugin.session) return
+      publisher =Publisher.Builder(context).build().apply {
         setPublisherListener(publisherListener)
 
         renderer?.setStyle(
@@ -119,12 +128,16 @@ class AltibbiPlugin: FlutterPlugin, OpenTok.OpenTokHostApi {
     }
 
     override fun onDisconnected(session: Session) {
+      if (session !== this@AltibbiPlugin.session) return
+      cleanUpSubscriber()
+      cleanUpPublisher()
+      this@AltibbiPlugin.session = null
       notifyFlutter(OpenTok.ConnectionState.LOGGED_OUT)
     }
 
     override fun onStreamReceived(session: Session, stream: Stream) {
+      if (session !== this@AltibbiPlugin.session) return
       if (subscriber != null) return
-      // If the incoming stream is the same as publisher then ignore.
       if (stream.streamId.equals(publisher?.stream?.streamId)) return
 
       subscriber = Subscriber.Builder(context, stream).build().also {
@@ -140,12 +153,14 @@ class AltibbiPlugin: FlutterPlugin, OpenTok.OpenTokHostApi {
     }
 
     override fun onStreamDropped(session: Session, stream: Stream) {
+      if (session !== this@AltibbiPlugin.session) return
       if (subscriber != null) {
         cleanUpSubscriber()
       }
     }
 
     override fun onError(session: Session, opentokError: OpentokError) {
+      if (session !== this@AltibbiPlugin.session) return
       notifyFlutter(OpenTok.ConnectionState.ERROR, opentokError.message)
     }
   }

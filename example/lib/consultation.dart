@@ -213,6 +213,14 @@ class _ConsultationState extends State<Consultation> {
   void getConsultationList () async {
     var consultationList = await apiService.getConsultationList(page: 1, perPage: 30);
     print("Consultation List Length = ${consultationList.length}");
+    var videoList = await apiService.getConsultationList(
+        page: 1,
+        perPage: 30,
+        filter: {
+          "medium": "video",
+          "status": {"in": ["new", "in_progress"]},
+        });
+    print("Video Consultation List Length = ${videoList.length}");
   }
 
   Future<void> fetchAvailableShifts() async {
