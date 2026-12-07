@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import com.opentok.android.*
 
 import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.plugin.common.MethodChannel
 
 
 /** AltibbiPlugin */
@@ -20,6 +21,9 @@ class AltibbiPlugin: FlutterPlugin, OpenTok.OpenTokHostApi {
   private var session: Session? = null
   private var publisher: Publisher? = null
   private var subscriber: Subscriber? = null
+
+  private var reconnectionChannel: MethodChannel? = null
+  private var reconnectionAware = false
 
   private lateinit var opentokVideoPlatformView: OpentokVideoPlatformView
 
@@ -35,10 +39,23 @@ class AltibbiPlugin: FlutterPlugin, OpenTok.OpenTokHostApi {
 
     OpenTok.OpenTokHostApi.setup(flutterPluginBinding.binaryMessenger, this)
     openTokPlatform = OpenTok.OpenTokPlatformApi(flutterPluginBinding.binaryMessenger)
+
+    reconnectionChannel = MethodChannel(flutterPluginBinding.binaryMessenger, "com.altibbi.flutter/video_reconnection").apply {
+      setMethodCallHandler { call, result ->
+        if (call.method == "setReconnectionAware") {
+          reconnectionAware = call.arguments as? Boolean ?: false
+          result.success(null)
+        } else {
+          result.notImplemented()
+        }
+      }
+    }
   }
 
   override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
     OpenTok.OpenTokHostApi.setup(binding.binaryMessenger, null)
+    reconnectionChannel?.setMethodCallHandler(null)
+    reconnectionChannel = null
     context = null
   }
   // endregion
@@ -57,6 +74,7 @@ class AltibbiPlugin: FlutterPlugin, OpenTok.OpenTokHostApi {
 
     session =Session.Builder(context, config.apiKey, config.sessionId).build()
     session?.setSessionListener(sessionListener)
+    session?.setReconnectionListener(reconnectionListener)
     session?.connect(config.token)
   }
 
@@ -146,6 +164,7 @@ class AltibbiPlugin: FlutterPlugin, OpenTok.OpenTokHostApi {
           BaseVideoRenderer.STYLE_VIDEO_FIT
         )
         it.setSubscriberListener(subscriberListener)
+        it.setStreamListener(subscriberStreamListener)
       }
 
       session.subscribe(subscriber)
@@ -154,9 +173,10 @@ class AltibbiPlugin: FlutterPlugin, OpenTok.OpenTokHostApi {
 
     override fun onStreamDropped(session: Session, stream: Stream) {
       if (session !== this@AltibbiPlugin.session) return
-      if (subscriber != null) {
+      if (subscriber != null && subscriber?.stream?.streamId == stream.streamId) {
         cleanUpSubscriber()
       }
+      notifyReconnection("remoteStreamDropped")
     }
 
     override fun onError(session: Session, opentokError: OpentokError) {
@@ -170,11 +190,12 @@ class AltibbiPlugin: FlutterPlugin, OpenTok.OpenTokHostApi {
       override fun onStreamCreated(publisherKit: PublisherKit, stream: Stream) {}
 
       override fun onStreamDestroyed(publisherKit: PublisherKit, stream: Stream) {
-        cleanUpSubscriber()
+        if (publisherKit !== publisher) return
         cleanUpPublisher()
       }
 
       override fun onError(publisherKit: PublisherKit, opentokError: OpentokError) {
+        if (publisherKit !== publisher) return
         notifyFlutter(OpenTok.ConnectionState.ERROR, opentokError.message)
         cleanUpPublisher()
       }
@@ -185,11 +206,44 @@ class AltibbiPlugin: FlutterPlugin, OpenTok.OpenTokHostApi {
       override fun onConnected(subscriberKit: SubscriberKit) {}
 
       override fun onDisconnected(subscriberKit: SubscriberKit) {
-        notifyFlutter(OpenTok.ConnectionState.LOGGED_OUT)
+        if (!reconnectionAware) {
+          notifyFlutter(OpenTok.ConnectionState.LOGGED_OUT)
+        }
       }
 
       override fun onError(subscriberKit: SubscriberKit, opentokError: OpentokError) {
+        if (subscriberKit !== subscriber) return
         notifyFlutter(OpenTok.ConnectionState.ERROR, opentokError.message)
+      }
+    }
+
+  private val subscriberStreamListener: SubscriberKit.StreamListener =
+    object : SubscriberKit.StreamListener {
+      override fun onReconnected(subscriberKit: SubscriberKit) {
+        if (subscriberKit !== subscriber) return
+        notifyReconnection("subscriberReconnected")
+      }
+
+      override fun onDisconnected(subscriberKit: SubscriberKit) {
+        if (subscriberKit !== subscriber) return
+        notifyReconnection("subscriberDisconnected")
+      }
+
+      override fun onAudioEnabled(subscriberKit: SubscriberKit) {}
+
+      override fun onAudioDisabled(subscriberKit: SubscriberKit) {}
+    }
+
+  private val reconnectionListener: Session.ReconnectionListener =
+    object : Session.ReconnectionListener {
+      override fun onReconnecting(session: Session) {
+        if (session !== this@AltibbiPlugin.session) return
+        notifyReconnection("sessionReconnecting")
+      }
+
+      override fun onReconnected(session: Session) {
+        if (session !== this@AltibbiPlugin.session) return
+        notifyReconnection("sessionReconnected")
       }
     }
   // endregion
@@ -205,6 +259,12 @@ class AltibbiPlugin: FlutterPlugin, OpenTok.OpenTokHostApi {
         .build()
     Handler(Looper.getMainLooper()).post {
       openTokPlatform.onStateUpdate(connectionStateCallback) {}
+    }
+  }
+
+  private fun notifyReconnection(event: String) {
+    Handler(Looper.getMainLooper()).post {
+      reconnectionChannel?.invokeMethod("onReconnectionUpdate", event)
     }
   }
 

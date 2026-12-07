@@ -32,18 +32,18 @@ class MyChannelHandler extends GroupChannelHandler {
 
 class MyConnectionHandler extends ConnectionHandler {
   final Function(String)? onConnectionError;
-  final Function()? onReconnectFailed;
+  final Function()? onReconnectFailedCallback;
   final Function(String)? onDisconnectedCallback;
 
   MyConnectionHandler({
     this.onConnectionError,
-    this.onReconnectFailed,
+    this.onReconnectFailedCallback,
     this.onDisconnectedCallback,
   });
 
   @override
-  void onConnected(String userId, bool isReconnection) {
-    print('Sendbird connected: userId=$userId, isReconnection=$isReconnection');
+  void onConnected(String userId) {
+    print('Sendbird connected: userId=$userId');
   }
 
   @override
@@ -65,7 +65,7 @@ class MyConnectionHandler extends ConnectionHandler {
   @override
   void onReconnectFailed() {
     print('Sendbird reconnection failed');
-    onReconnectFailed?.call();
+    onReconnectFailedCallback?.call();
   }
 }
 
@@ -125,7 +125,7 @@ class _ChatScreenState extends State<ChatScreen> {
           });
           print('Connection error: $error');
         },
-        onReconnectFailed: () {
+        onReconnectFailedCallback: () {
           setState(() {
             _connectionError = 'Reconnection failed. Please check your connection.';
             _isConnected = false;

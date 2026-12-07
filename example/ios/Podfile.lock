@@ -1,50 +1,39 @@
 PODS:
   - altibbi (0.0.1):
     - Flutter
-    - OpenTok
+    - OTXCFramework
   - connectivity_plus (0.0.1):
     - Flutter
-    - ReachabilitySwift
-  - Flutter (1.0.0)
-  - images_picker (0.0.1):
-    - Flutter
-    - ZLPhotoBrowser (= 4.2.5)
-  - integration_test (0.0.1):
-    - Flutter
-  - NWWebSocket (0.5.3)
-  - open_filex (0.0.2):
-    - Flutter
-  - OpenTok (2.22.3):
-    - VonageWebRTC (= 84.0.21)
-  - path_provider_foundation (0.0.1):
+  - file_picker_darwin (1.0.0):
     - Flutter
     - FlutterMacOS
-  - permission_handler_apple (9.1.0):
+  - Flutter (1.0.0)
+  - image_picker_ios (0.0.1):
+    - Flutter
+  - isar_community_flutter_libs (1.0.0):
+    - Flutter
+  - NWWebSocket (0.5.10)
+  - OTXCFramework (2.36.0)
+  - permission_handler_apple (9.4.8):
     - Flutter
   - pusher_channels_flutter (0.0.1):
     - Flutter
-    - PusherSwift (~> 10.1.1)
-  - PusherSwift (10.1.3):
-    - NWWebSocket (~> 0.5.3)
-    - TweetNacl (~> 1.0.0)
-  - ReachabilitySwift (5.0.0)
+    - PusherSwift (~> 10.1.9)
+  - PusherSwift (10.1.10):
+    - NWWebSocket (~> 0.5.10)
+    - PusherTweetNacl (~> 1.2.0)
+  - PusherTweetNacl (1.2.0)
   - shared_preferences_foundation (0.0.1):
     - Flutter
     - FlutterMacOS
-  - TweetNacl (1.0.2)
-  - VonageWebRTC (84.0.21)
-  - ZLPhotoBrowser (4.2.5):
-    - ZLPhotoBrowser/Core (= 4.2.5)
-  - ZLPhotoBrowser/Core (4.2.5)
 
 DEPENDENCIES:
   - altibbi (from `.symlinks/plugins/altibbi/ios`)
   - connectivity_plus (from `.symlinks/plugins/connectivity_plus/ios`)
+  - file_picker_darwin (from `.symlinks/plugins/file_picker_darwin/darwin`)
   - Flutter (from `Flutter`)
-  - images_picker (from `.symlinks/plugins/images_picker/ios`)
-  - integration_test (from `.symlinks/plugins/integration_test/ios`)
-  - open_filex (from `.symlinks/plugins/open_filex/ios`)
-  - path_provider_foundation (from `.symlinks/plugins/path_provider_foundation/darwin`)
+  - image_picker_ios (from `.symlinks/plugins/image_picker_ios/ios`)
+  - isar_community_flutter_libs (from `.symlinks/plugins/isar_community_flutter_libs/ios`)
   - permission_handler_apple (from `.symlinks/plugins/permission_handler_apple/ios`)
   - pusher_channels_flutter (from `.symlinks/plugins/pusher_channels_flutter/ios`)
   - shared_preferences_foundation (from `.symlinks/plugins/shared_preferences_foundation/darwin`)
@@ -52,28 +41,23 @@ DEPENDENCIES:
 SPEC REPOS:
   trunk:
     - NWWebSocket
-    - OpenTok
+    - OTXCFramework
     - PusherSwift
-    - ReachabilitySwift
-    - TweetNacl
-    - VonageWebRTC
-    - ZLPhotoBrowser
+    - PusherTweetNacl
 
 EXTERNAL SOURCES:
   altibbi:
     :path: ".symlinks/plugins/altibbi/ios"
   connectivity_plus:
     :path: ".symlinks/plugins/connectivity_plus/ios"
+  file_picker_darwin:
+    :path: ".symlinks/plugins/file_picker_darwin/darwin"
   Flutter:
     :path: Flutter
-  images_picker:
-    :path: ".symlinks/plugins/images_picker/ios"
-  integration_test:
-    :path: ".symlinks/plugins/integration_test/ios"
-  open_filex:
-    :path: ".symlinks/plugins/open_filex/ios"
-  path_provider_foundation:
-    :path: ".symlinks/plugins/path_provider_foundation/darwin"
+  image_picker_ios:
+    :path: ".symlinks/plugins/image_picker_ios/ios"
+  isar_community_flutter_libs:
+    :path: ".symlinks/plugins/isar_community_flutter_libs/ios"
   permission_handler_apple:
     :path: ".symlinks/plugins/permission_handler_apple/ios"
   pusher_channels_flutter:
@@ -82,24 +66,20 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/shared_preferences_foundation/darwin"
 
 SPEC CHECKSUMS:
-  altibbi: 5e972b83b786c436f062f85c7954eb5a9d15dfe2
-  connectivity_plus: 07c49e96d7fc92bc9920617b83238c4d178b446a
-  Flutter: f04841e97a9d0b0a8025694d0796dd46242b2854
-  images_picker: fa9364e3a7d3083c49f865fcfb2b9e7cdc574d3a
-  integration_test: 13825b8a9334a850581300559b8839134b124670
-  NWWebSocket: 05fc4419102f33934f87157d70228837e327064f
-  open_filex: 6e26e659846ec990262224a12ef1c528bb4edbe4
-  OpenTok: 532cdb6254b7bf41c64f8ad761469d6f7a154c7b
-  path_provider_foundation: 29f094ae23ebbca9d3d0cec13889cd9060c0e943
-  permission_handler_apple: 8f116445eff3c0e7c65ad60f5fef5490aa94b4e4
-  pusher_channels_flutter: bf646336659d2cc058c62346b4b9e8b82e37b71b
-  PusherSwift: 9083be278b87d2325c0fd8c4bdad0f54ffa8931a
-  ReachabilitySwift: 985039c6f7b23a1da463388634119492ff86c825
-  shared_preferences_foundation: e2dae3258e06f44cc55f49d42024fd8dd03c590c
-  TweetNacl: 3abf4d1d2082b0114e7a67410e300892448951e6
-  VonageWebRTC: cfa7aefc3fe6e95bcbd778e8973af90fe9bfd497
-  ZLPhotoBrowser: 4bfab86b851042e18d7f413284472aa68759626a
+  altibbi: 1260613bae19b02990226f8260c22dba2bb353b7
+  connectivity_plus: cb623214f4e1f6ef8fe7403d580fdad517d2f7dd
+  file_picker_darwin: 4c2b9a50ea44cb3b071381ea0cf48591bdd80251
+  Flutter: cabc95a1d2626b1b06e7179b784ebcf0c0cde467
+  image_picker_ios: e0ece4aa2a75771a7de3fa735d26d90817041326
+  isar_community_flutter_libs: bede843185a61a05ff364a05c9b23209523f7e0d
+  NWWebSocket: 873eb4b18acd0317da70cdba388d792a3187ce00
+  OTXCFramework: 8624b6681d60193f5e5acc26e1acc4ac4c4845b7
+  permission_handler_apple: 92d754bbaa7361d436db2d6c3c1c2a0fdcec462e
+  pusher_channels_flutter: 2723222f2686852dd91d13780938d11cca114a39
+  PusherSwift: 6022fe6584b4317dc5c177091292b2a4d80a8c35
+  PusherTweetNacl: 015f56f2cf010e718703f2bd9bca66fdcc91b208
+  shared_preferences_foundation: 7036424c3d8ec98dfe75ff1667cb0cd531ec82bb
 
-PODFILE CHECKSUM: 77e3581517d100114e98384d316c30b3c57a2a26
+PODFILE CHECKSUM: b16bce6df798e418a6e80fd8f39056b1d2f707de
 
-COCOAPODS: 1.12.1
+COCOAPODS: 1.17.0

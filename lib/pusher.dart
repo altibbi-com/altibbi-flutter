@@ -17,6 +17,31 @@ class Pusher {
         String channelName = "" ,
         String apiKey = "" ,
       }) async {
+    await initAsync(
+        onEvent: onEvent,
+        onConnectionStateChange: onConnectionStateChange,
+        onError: onError,
+        onSubscriptionSucceeded: onSubscriptionSucceeded,
+        onSubscriptionError: onSubscriptionError,
+        onDecryptionFailure: onDecryptionFailure,
+        onMemberAdded: onMemberAdded,
+        onMemberRemoved: onMemberRemoved,
+        channelName: channelName,
+        apiKey: apiKey);
+  }
+
+  Future<void> initAsync(
+      {Function(PusherEvent)? onEvent,
+        Function(String, String)? onConnectionStateChange,
+        Function(String, int?, dynamic)? onError,
+        Function(String, dynamic)? onSubscriptionSucceeded,
+        Function(String, dynamic)? onSubscriptionError,
+        Function(String, String)? onDecryptionFailure,
+        Function(String, PusherMember)? onMemberAdded,
+        Function(String, PusherMember)? onMemberRemoved,
+        String channelName = "" ,
+        String apiKey = "" ,
+      }) async {
 
     if(channelName == "" ){
       throw Exception('Error : channelName needed ');
@@ -48,10 +73,18 @@ class Pusher {
   }
 
   void disconnect() async {
+    await disconnectAsync();
+  }
+
+  Future<void> disconnectAsync() async {
     await pusher.disconnect();
   }
 
   void unsubscribe(String channelName) async {
+    await unsubscribeAsync(channelName);
+  }
+
+  Future<void> unsubscribeAsync(String channelName) async {
     await pusher.unsubscribe(channelName: channelName);
   }
 }

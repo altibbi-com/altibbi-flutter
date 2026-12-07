@@ -5,6 +5,8 @@
 
 @interface AltibbiPlugin () <FLTOpenTokHostApi>
 @property FLTOpenTokPlatformApi *opentokFlutterApi;
+@property FlutterMethodChannel *reconnectionChannel;
+@property BOOL reconnectionAware;
 @end
 
 @interface AltibbiPlugin () <OTSessionDelegate, OTSubscriberDelegate, OTPublisherDelegate>
@@ -21,6 +23,16 @@ OpentokVideoFactory *factory;
   AltibbiPlugin *instance = [[AltibbiPlugin alloc] init];
   FLTOpenTokHostApiSetup(registrar.messenger, instance);
   instance.opentokFlutterApi = [[FLTOpenTokPlatformApi alloc] initWithBinaryMessenger:registrar.messenger];
+  instance.reconnectionChannel = [FlutterMethodChannel methodChannelWithName:@"com.altibbi.flutter/video_reconnection" binaryMessenger:registrar.messenger];
+  __weak AltibbiPlugin *weakInstance = instance;
+  [instance.reconnectionChannel setMethodCallHandler:^(FlutterMethodCall *call, FlutterResult result) {
+    if ([call.method isEqualToString:@"setReconnectionAware"]) {
+      weakInstance.reconnectionAware = [call.arguments isKindOfClass:[NSNumber class]] && [call.arguments boolValue];
+      result(nil);
+    } else {
+      result(FlutterMethodNotImplemented);
+    }
+  }];
 
   factory = [[OpentokVideoFactory alloc] initWithBinaryMessenger:registrar.messenger];
   [registrar registerViewFactory:factory withId:@"opentok-video-container"];
@@ -28,6 +40,7 @@ OpentokVideoFactory *factory;
 
 - (void)detachFromEngineForRegistrar:(NSObject<FlutterPluginRegistrar> *)registrar {
   FLTOpenTokHostApiSetup(registrar.messenger, nil);
+  [_reconnectionChannel setMethodCallHandler:nil];
   _opentokFlutterApi = nil;
 }
 
@@ -113,14 +126,18 @@ OpentokVideoFactory *factory;
 
 - (void)session:(nonnull OTSession *)session streamDestroyed:(nonnull OTStream *)stream {
   if (session != _session) return;
-  [self notifyStateChange:FLTConnectionStateLoggedOut errorDescription:nil];
+  if (!_reconnectionAware) {
+    [self notifyStateChange:FLTConnectionStateLoggedOut errorDescription:nil];
+  }
 
   if ([_subscriber.stream.streamId isEqualToString:stream.streamId]) {
       [self cleanupSubscriber];
   }
+  [self notifyReconnection:@"remoteStreamDropped"];
 }
 
 - (void)session:(OTSession *)session connectionDestroyed:(OTConnection *)connection {
+  if (session != _session) return;
   if ([_subscriber.stream.connection.connectionId isEqualToString:connection.connectionId]) {
     [self cleanupSubscriber];
   }
@@ -152,6 +169,16 @@ OpentokVideoFactory *factory;
   }
 }
 
+- (void)sessionDidBeginReconnecting:(OTSession *)session {
+  if (session != _session) return;
+  [self notifyReconnection:@"sessionReconnecting"];
+}
+
+- (void)sessionDidReconnect:(OTSession *)session {
+  if (session != _session) return;
+  [self notifyReconnection:@"sessionReconnected"];
+}
+
 - (void)sessionDidDisconnect:(nonnull OTSession *)session {
   if (session != _session) return;
   [self cleanupSubscriber];
@@ -163,10 +190,12 @@ OpentokVideoFactory *factory;
 
 // MARK: OpenTok subscriber callbacks
 - (void)subscriber:(nonnull OTSubscriberKit *)subscriber didFailWithError:(nonnull OTError *)error {
+  if (subscriber != _subscriber) return;
   [self notifyStateChange:FLTConnectionStateError errorDescription:error.localizedDescription];
 }
 
 - (void)subscriberDidConnectToStream:(nonnull OTSubscriberKit *)subscriber {
+  if (subscriber != _subscriber) return;
   if ([_subscriber view] == nil) {
     return;
   }
@@ -180,14 +209,26 @@ OpentokVideoFactory *factory;
   }
 }
 
+- (void)subscriberDidDisconnectFromStream:(OTSubscriberKit *)subscriber {
+  if (subscriber != _subscriber) return;
+  [self notifyReconnection:@"subscriberDisconnected"];
+}
+
+- (void)subscriberDidReconnectToStream:(OTSubscriberKit *)subscriber {
+  if (subscriber != _subscriber) return;
+  [self notifyReconnection:@"subscriberReconnected"];
+}
+
 
 // MARK: OpenTok publisher callbacks
 - (void)publisher:(nonnull OTPublisherKit *)publisher didFailWithError:(nonnull OTError *)error {
+  if (publisher != _publisher) return;
   [self notifyStateChange:FLTConnectionStateError errorDescription:error.localizedDescription];
   [self cleanupPublisher];
 }
 
 - (void)publisher:(OTPublisherKit *)publisher streamDestroyed:(OTStream *)stream {
+  if (publisher != _publisher) return;
   if ([_subscriber.stream.streamId isEqualToString:stream.streamId]) {
     [self cleanupSubscriber];
   }
@@ -202,13 +243,23 @@ OpentokVideoFactory *factory;
   [_opentokFlutterApi onStateUpdateConnectionState:connectionStateCallback completion:^(NSError *error) {}];
 }
 
+- (void)notifyReconnection:(NSString *)event {
+  [_reconnectionChannel invokeMethod:@"onReconnectionUpdate" arguments:event];
+}
+
 - (void)cleanupPublisher {
+  if (_publisher != nil && factory.publisherView == _publisher.view) {
+    factory.publisherView = nil;
+  }
   [_publisher.view removeFromSuperview];
   [_session unpublish:_publisher error:nil];
   _publisher = nil;
 }
 
 - (void)cleanupSubscriber {
+  if (_subscriber != nil && factory.subscriberView == _subscriber.view) {
+    factory.subscriberView = nil;
+  }
   [_subscriber.view removeFromSuperview];
   [_session unsubscribe:_subscriber error:nil];
   _subscriber = nil;

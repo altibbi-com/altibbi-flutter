@@ -20,7 +20,7 @@ dependencies:
   path_provider: ^2.1.1
   # open_filex: 4.7.0  # Commented out due to READ_MEDIA permissions requirement
   image_picker: 1.0.7
-  file_picker: 8.0.0+1
+  file_picker: ^13.5.0
   permission_handler: 12.0.0+1
   csv: 6.0.0
   shared_preferences: ^2.2.2

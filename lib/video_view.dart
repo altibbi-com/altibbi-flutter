@@ -52,11 +52,36 @@ class OpenTokValue {
   }
 }
 
+/// Native OpenTok reconnection events delivered to [VideoController.onReconnectionUpdate].
+enum VideoReconnectionState {
+  /// The local session lost its connection and OpenTok is reconnecting.
+  sessionReconnecting,
+
+  /// The local session reconnected.
+  sessionReconnected,
+
+  /// The remote stream was interrupted and OpenTok is reconnecting to it.
+  subscriberDisconnected,
+
+  /// The remote stream reconnected.
+  subscriberReconnected,
+
+  /// The remote stream was destroyed while the session is still connected.
+  remoteStreamDropped,
+}
+
 /// Controls OpenTok video platform and provides updates when the state is changing.
 ///
 /// The publisher/subscriber video is displayed in a Flutter app by creating a [VideoView] widget.
 class VideoController extends ValueNotifier<OpenTokValue> {
   OpenTokFlutter? _openTokFlutter;
+  bool _disposed = false;
+
+  static const MethodChannel _reconnectionChannel =
+      MethodChannel('com.altibbi.flutter/video_reconnection');
+
+  /// Called with native reconnection events after [initSessionAsync].
+  void Function(VideoReconnectionState state)? onReconnectionUpdate;
 
   var stateUpdateCallBack = (open_tok.ConnectionStateCallback stateUpdate) async {
     //print("stateUpdate= => ${stateUpdate.state}");
@@ -68,6 +93,7 @@ class VideoController extends ValueNotifier<OpenTokValue> {
   ///
   /// The new state value is also passed as a parameter.
   void onStateUpdate(open_tok.ConnectionStateCallback connection) async {
+    if (_disposed) return;
     value = value.copyWith(
         state: connection.state, errorDescription: connection.errorDescription);
     stateUpdateCallBack(connection);
@@ -79,11 +105,40 @@ class VideoController extends ValueNotifier<OpenTokValue> {
     await _openTokFlutter?.initSession();
   }
 
+  /// Awaitable [initSession].
+  ///
+  /// When [reconnectionAware] is true, a remote stream drop or interruption no
+  /// longer emits [open_tok.ConnectionState.loggedOut]; it is reported through
+  /// [onReconnectionUpdate] instead, so the app decides when the call is over.
+  Future<void> initSessionAsync(open_tok.VideoConfig config,
+      {bool reconnectionAware = false}) async {
+    _reconnectionChannel.setMethodCallHandler(_handleReconnectionCall);
+    await _reconnectionChannel.invokeMethod<void>(
+        'setReconnectionAware', reconnectionAware);
+    _openTokFlutter = OpenTokFlutter(config, onUpdate: onStateUpdate);
+    await _openTokFlutter?.initSession();
+  }
+
+  Future<void> _handleReconnectionCall(MethodCall call) async {
+    if (call.method != 'onReconnectionUpdate' || _disposed) return;
+    for (final state in VideoReconnectionState.values) {
+      if (state.name == call.arguments) {
+        onReconnectionUpdate?.call(state);
+        return;
+      }
+    }
+  }
+
   /// Ends the OpenTok session.
   void endSession() async {
-    await _openTokFlutter?.endSession();
+    await endSessionAsync();
+  }
 
-    // Reset the OpenTok session to default values
+  /// Awaitable [endSession].
+  Future<void> endSessionAsync() async {
+    await _openTokFlutter?.endSession();
+    if (_disposed) return;
+
     value = value.copyWith(
       state: open_tok.ConnectionState.loggedOut,
       audioEnabled: true,
@@ -93,18 +148,33 @@ class VideoController extends ValueNotifier<OpenTokValue> {
 
   /// Toggle/Switch between front/back camera if available.
   void toggleCamera() async {
+    await toggleCameraAsync();
+  }
+
+  /// Awaitable [toggleCamera].
+  Future<void> toggleCameraAsync() async {
     await _openTokFlutter?.toggleCamera();
   }
 
   /// Enable/Disable audio (Microphone) for current OpenTok session.
   void toggleAudio(bool enabled) async {
-    value = value.copyWith(audioEnabled: enabled);
+    await toggleAudioAsync(enabled);
+  }
+
+  /// Awaitable [toggleAudio].
+  Future<void> toggleAudioAsync(bool enabled) async {
+    if (!_disposed) value = value.copyWith(audioEnabled: enabled);
     await _openTokFlutter?.toggleAudio(enabled);
   }
 
   /// Enable/Disable video for current OpenTok session.
   void toggleVideo(bool enabled) async {
-    value = value.copyWith(videoEnabled: enabled);
+    await toggleVideoAsync(enabled);
+  }
+
+  /// Awaitable [toggleVideo].
+  Future<void> toggleVideoAsync(bool enabled) async {
+    if (!_disposed) value = value.copyWith(videoEnabled: enabled);
     await _openTokFlutter?.toggleVideo(enabled);
   }
 
@@ -132,7 +202,18 @@ class VideoController extends ValueNotifier<OpenTokValue> {
   ///
   /// This method is only for Android. On iOS will do nothing.
   void disposeVideo() async {
+    await disposeVideoAsync();
+  }
+
+  /// Awaitable [disposeVideo].
+  Future<void> disposeVideoAsync() async {
     await _openTokFlutter?.onStop();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }
 

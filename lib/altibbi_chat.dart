@@ -109,7 +109,7 @@ class AltibbiChat {
   ///
   /// [option] : Additional option for initializing the sdk.
   Future<User> init({required Consultation consultation, SendbirdChatOptions? options}) async {
-    SendbirdChat.init(appId: consultation.chatConfig!.appId!, options: options);
+    await SendbirdChat.init(appId: consultation.chatConfig!.appId!, options: options);
     return await SendbirdChat.connect(consultation.chatConfig!.chatUserId!,accessToken: consultation.chatConfig!.chatUserToken!);
   }
 
@@ -298,6 +298,11 @@ class AltibbiChat {
     var group = GroupChannel(channelUrl: "channel_${consultation.chatConfig!.groupId!}");
     group.set(SendbirdChat().chat);
     return group;
+  }
+
+  /// Fetches the consultation's group channel from Sendbird.
+  Future<GroupChannel> fetchGroupChannel(Consultation consultation) async {
+    return await GroupChannel.getChannel("channel_${consultation.chatConfig!.groupId!}");
   }
 
   /// Disconnects the current user from Sendbird Chat.
