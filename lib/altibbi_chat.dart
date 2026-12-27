@@ -301,8 +301,12 @@ class AltibbiChat {
   }
 
   /// Fetches the consultation's group channel from Sendbird.
-  Future<GroupChannel> fetchGroupChannel(Consultation consultation) async {
-    return await GroupChannel.getChannel("channel_${consultation.chatConfig!.groupId!}");
+  Future<GroupChannel> fetchGroupChannel(Consultation consultation, {bool forceRefresh = false}) async {
+    final channelUrl = "channel_${consultation.chatConfig!.groupId!}";
+    if (forceRefresh) {
+      return await GroupChannel.refresh(channelUrl);
+    }
+    return await GroupChannel.getChannel(channelUrl);
   }
 
   /// Disconnects the current user from Sendbird Chat.
@@ -310,11 +314,18 @@ class AltibbiChat {
     await SendbirdChat.disconnect();
   }
 
-  /// Reconnects the current user to Sendbird Chat.
+  /// Schedules a reconnection of the current user to Sendbird Chat.
   ///
-  /// Returns `true` if the reconnection is successful, `false` otherwise.
+  /// Returns `true` once the attempt is scheduled; it does not wait for the
+  /// socket to open. Use [forceReconnect] to wait for a live connection.
   Future<bool> reconnect() async {
     return await SendbirdChat.reconnect();
+  }
+
+  Future<User> forceReconnect(Consultation consultation,
+      {SendbirdChatOptions? options, Duration timeout = const Duration(seconds: 15)}) async {
+    await SendbirdChat.disconnect();
+    return await init(consultation: consultation, options: options).timeout(timeout);
   }
 
   /// Retrieves the timestamp of the last successful connection to Sendbird Chat.

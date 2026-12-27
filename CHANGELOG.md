@@ -86,3 +86,9 @@ Addition of user's fields
 * Optional `filter` map on `getUsers`, `getConsultationList` and `getLastConsultation`
 ## 0.3.3
 * new optional callbacks and enhancments
+
+## 0.3.4
+* Video: replace a stale remote subscriber when a new stream arrives after a rejoin
+* Video: ignore `streamDestroyed` for streams that are not the current subscriber
+* Chat: new `forceReconnect(consultation)`, which drops the socket and completes only when the connection is open
+* Chat: new `forceRefresh` option on `fetchGroupChannel()` to load the channel from the server instead of the cache

@@ -155,8 +155,11 @@ class AltibbiPlugin: FlutterPlugin, OpenTok.OpenTokHostApi {
 
     override fun onStreamReceived(session: Session, stream: Stream) {
       if (session !== this@AltibbiPlugin.session) return
-      if (subscriber != null) return
       if (stream.streamId.equals(publisher?.stream?.streamId)) return
+      if (subscriber != null) {
+        if (stream.streamId == subscriber?.stream?.streamId) return
+        cleanUpSubscriber()
+      }
 
       subscriber = Subscriber.Builder(context, stream).build().also {
         it.renderer?.setStyle(
@@ -173,9 +176,8 @@ class AltibbiPlugin: FlutterPlugin, OpenTok.OpenTokHostApi {
 
     override fun onStreamDropped(session: Session, stream: Stream) {
       if (session !== this@AltibbiPlugin.session) return
-      if (subscriber != null && subscriber?.stream?.streamId == stream.streamId) {
-        cleanUpSubscriber()
-      }
+      if (subscriber == null || subscriber?.stream?.streamId != stream.streamId) return
+      cleanUpSubscriber()
       notifyReconnection("remoteStreamDropped")
     }
 
@@ -206,6 +208,7 @@ class AltibbiPlugin: FlutterPlugin, OpenTok.OpenTokHostApi {
       override fun onConnected(subscriberKit: SubscriberKit) {}
 
       override fun onDisconnected(subscriberKit: SubscriberKit) {
+        if (subscriber != null && subscriberKit !== subscriber) return
         if (!reconnectionAware) {
           notifyFlutter(OpenTok.ConnectionState.LOGGED_OUT)
         }

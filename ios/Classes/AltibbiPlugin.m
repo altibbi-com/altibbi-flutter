@@ -112,8 +112,11 @@ OpentokVideoFactory *factory;
 
 - (void)session:(nonnull OTSession *)session streamCreated:(nonnull OTStream *)stream {
   if (session != _session) return;
-  if (_subscriber != nil) return;
   if ([stream.streamId isEqualToString:_publisher.stream.streamId]) return;
+  if (_subscriber != nil) {
+    if ([stream.streamId isEqualToString:_subscriber.stream.streamId]) return;
+    [self cleanupSubscriber];
+  }
 
   OTError *otError = nil;
   _subscriber = [[OTSubscriber alloc] initWithStream:stream delegate:self];
@@ -126,12 +129,10 @@ OpentokVideoFactory *factory;
 
 - (void)session:(nonnull OTSession *)session streamDestroyed:(nonnull OTStream *)stream {
   if (session != _session) return;
+  if (![_subscriber.stream.streamId isEqualToString:stream.streamId]) return;
+  [self cleanupSubscriber];
   if (!_reconnectionAware) {
     [self notifyStateChange:FLTConnectionStateLoggedOut errorDescription:nil];
-  }
-
-  if ([_subscriber.stream.streamId isEqualToString:stream.streamId]) {
-      [self cleanupSubscriber];
   }
   [self notifyReconnection:@"remoteStreamDropped"];
 }

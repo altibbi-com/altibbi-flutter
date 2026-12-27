@@ -98,13 +98,10 @@ class _ConsultationState extends State<Consultation> {
 
   Future<void> _selectDocument() async {
     try {
-      FilePickerResult? result = await FilePicker.platform.pickFiles(
-        type: FileType.any,
-        allowMultiple: false,
-      );
+      final files = await FilePicker.pickFiles(type: FileType.any);
+      final filePath = files.isEmpty ? null : files.first.path;
 
-      if (result != null && result.files.single.path != null) {
-        final filePath = result.files.single.path!;
+      if (filePath != null) {
         setState(() {
           path = filePath;
         });
